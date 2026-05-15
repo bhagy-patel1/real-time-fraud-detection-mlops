@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+# Virtual env — never copy this into Docker
+.venv/
+venv/
+env/
+
+# Test files — not needed in production image
+tests/
+.pytest_cache/
+
+# Dev files
+.git/
+.gitignore
+*.md
+*.ipynb
+
+# OS
+.DS_Store
+Thumbs.db
