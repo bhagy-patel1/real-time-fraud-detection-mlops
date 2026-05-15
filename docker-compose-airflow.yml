@@ -1,0 +1,92 @@
+version: "3.8"
+
+services:
+  airflow-init:
+    build:
+      context: ./airflow
+    image: fraud_api_airflow:latest
+    container_name: airflow-init
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - ARTIFACTS_DIR=/opt/airflow/artifacts
+      - DATA_DIR=/opt/airflow/data
+      - MONITORING_DIR=/opt/airflow/monitoring
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./artifacts:/opt/airflow/artifacts
+      - ./data:/opt/airflow/data
+      - ./monitoring:/opt/airflow/monitoring
+      - ./airflow/airflow.db:/opt/airflow/airflow.db
+    entrypoint: ["bash", "-lc", "airflow db init && airflow users create --username admin --firstname Airflow --lastname Admin --role Admin --email admin@example.com --password admin --force || true"]
+
+  airflow-webserver:
+    image: fraud_api_airflow:latest
+    container_name: airflow-webserver
+    depends_on:
+      - airflow-init
+      - mlflow
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - ARTIFACTS_DIR=/opt/airflow/artifacts
+      - DATA_DIR=/opt/airflow/data
+      - MONITORING_DIR=/opt/airflow/monitoring
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./artifacts:/opt/airflow/artifacts
+      - ./data:/opt/airflow/data
+      - ./monitoring:/opt/airflow/monitoring
+      - ./airflow/airflow.db:/opt/airflow/airflow.db
+    ports:
+      - "8080:8080"
+    command: ["bash", "-lc", "airflow webserver"]
+
+  airflow-scheduler:
+    image: fraud_api_airflow:latest
+    container_name: airflow-scheduler
+    depends_on:
+      - airflow-init
+      - mlflow
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_FOLDER=/opt/airflow/dags
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - ARTIFACTS_DIR=/opt/airflow/artifacts
+      - DATA_DIR=/opt/airflow/data
+      - MONITORING_DIR=/opt/airflow/monitoring
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/logs:/opt/airflow/logs
+      - ./artifacts:/opt/airflow/artifacts
+      - ./data:/opt/airflow/data
+      - ./monitoring:/opt/airflow/monitoring
+      - ./airflow/airflow.db:/opt/airflow/airflow.db
+    command: ["bash", "-lc", "airflow scheduler"]
+
+  mlflow:
+    image: python:3.11-slim
+    container_name: mlflow-server
+    command: bash -lc "pip install --no-cache-dir mlflow && mlflow server --host 0.0.0.0 --port 5000 --backend-store-uri /mlflow/mlruns --default-artifact-root /mlflow/artifacts"
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    restart: unless-stopped
+
+volumes:
+  mlflow-data:
+
+networks:
+  default:
+    driver: bridge
