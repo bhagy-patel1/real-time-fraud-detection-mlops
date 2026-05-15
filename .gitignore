@@ -26,10 +26,11 @@ data/creditcard.csv
 # Uncomment below if you want to exclude model files too
 # artifacts/*.pkl
 
-# Monitoring logs
+# Monitoring logs and large data files
 monitoring/production_log.jsonl
 monitoring/airflow_current_batch.parquet
 monitoring/airflow_retrain_summary.json
+monitoring/reference_data.parquet
 
 # Airflow DB
 airflow/airflow.db
