@@ -1,0 +1,8 @@
+{
+  "timestamp": "2026-05-15T12:34:29.967006",
+  "scenario": "drift",
+  "dataset_drift": false,
+  "n_drifted_features": 4,
+  "n_total_features": 32,
+  "share_drifted": 0.125
+}
