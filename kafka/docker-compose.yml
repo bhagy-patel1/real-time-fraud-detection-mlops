@@ -1,0 +1,104 @@
+# Full MLOps Fraud Detection Stack
+# Services: fraud-api | mlflow | zookeeper | kafka
+# Start: docker-compose up
+# Stop:  docker-compose down
+
+services:
+
+  # ── 1. Zookeeper ────────────────────────────────────────────────
+  # Kafka requires Zookeeper to manage brokers and leader election.
+  # Think of it as Kafka's internal coordinator.
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME:   2000
+    ports:
+      - "2181:2181"
+    networks:
+      - fraud-net
+    restart: unless-stopped
+
+  # ── 2. Kafka Broker ─────────────────────────────────────────────
+  # The message queue. Producer sends here, consumer reads from here.
+  # KAFKA_ADVERTISED_LISTENERS has two entries:
+  #   PLAINTEXT       → used by containers inside Docker (kafka:29092)
+  #   PLAINTEXT_HOST  → used by your host machine (localhost:9092)
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: kafka
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"       # host access → localhost:9092
+    environment:
+      KAFKA_BROKER_ID:                        1
+      KAFKA_ZOOKEEPER_CONNECT:                zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP:   PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS:             PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENERS:                        PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME:       PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE:        "true"   # auto-create 'transactions' topic
+      KAFKA_LOG_RETENTION_HOURS:              24
+    networks:
+      - fraud-net
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  # ── 3. MLflow Tracking Server ───────────────────────────────────
+  mlflow:
+    image: python:3.11-slim
+    container_name: mlflow-server
+    command: >
+      bash -c "pip install -q mlflow &&
+               mlflow server
+               --host 0.0.0.0
+               --port 5000
+               --backend-store-uri /mlflow/mlruns
+               --default-artifact-root /mlflow/artifacts"
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    restart: unless-stopped
+    networks:
+      - fraud-net
+
+  # ── 4. Fraud Detection API ──────────────────────────────────────
+  fraud-api:
+    build:
+      context:    .
+      dockerfile: Dockerfile
+    container_name: fraud-api
+    ports:
+      - "8000:8000"
+    environment:
+      - ARTIFACTS_DIR=/app/artifacts
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - KAFKA_BROKER=kafka:29092       # internal Docker network address
+    volumes:
+      - ./artifacts:/app/artifacts
+    depends_on:
+      - kafka
+      - mlflow
+    restart: unless-stopped
+    healthcheck:
+      test:     ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout:  10s
+      retries:  3
+    networks:
+      - fraud-net
+
+volumes:
+  mlflow-data:
+
+networks:
+  fraud-net:
+    driver: bridge
