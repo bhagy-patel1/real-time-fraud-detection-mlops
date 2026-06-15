@@ -41,108 +41,18 @@
 
 A **7-phase MLOps loop** — every phase feeds the next, closing the auto-retrain cycle.
 
-```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                                                                             │
-│  P1  Kaggle CSV  ──►  SMOTE Preprocessing  ──►  LightGBM / XGBoost Train   │
-│  P2  Saved Model ──►  FastAPI /predict      ──►  { fraud_probability: 0.91 }│
-│  P3  MLflow      ──►  Model Registry        ──►  Experiment Comparison UI   │
-│  P4  Dockerfile  ──►  docker-compose        ──►  Deploy anywhere            │
-│  P5  Producer    ──►  Kafka broker          ──►  Consumer → live inference  │
-│  P6  EvidentlyAI ──►  Drift detection       ──►  Alerts + HTML reports      │
-│  P7  Airflow DAG ──►  Auto retrain + eval   ──►  Deploy best model          │
-│       └──────────────────── auto-retrain loop ──────────────────────────┘  │
-│                                                                             │
-└─────────────────────────────────────────────────────────────────────────────┘
-```
+<img width="1536" height="1024" alt="ChatGPT Image Jun 15, 2026, 06_52_44 PM" src="https://github.com/user-attachments/assets/72bde960-4f6e-49c9-ad03-07d722d0990f" />
 
----
 
 ## 🏗️ Architecture
 
-```
-                         PRODUCTION TRAFFIC
-                                │
-              ┌─────────────────▼──────────────────┐
-              │           Kafka Producer            │
-              │     simulates bank transactions     │
-              └─────────────────┬──────────────────┘
-                                │  topic: transactions
-              ┌─────────────────▼──────────────────┐
-              │           Kafka Consumer            │
-              │   reads messages → POST /predict    │
-              └─────────────────┬──────────────────┘
-                                │
-              ┌─────────────────▼──────────────────┐
-              │         FastAPI  :8000              │
-              │   LightGBM + StandardScaler         │
-              │   fraud_probability  is_fraud       │
-              └──────┬──────────────────┬──────────┘
-                     │                  │
-          ┌──────────▼──────┐  ┌────────▼────────┐
-          │  MLflow  :5000  │  │  EvidentlyAI    │
-          │  experiment     │  │  drift reports  │
-          │  tracking       │  │  HTML + JSON    │
-          └─────────────────┘  └────────┬────────┘
-                                        │ drift detected
-                              ┌─────────▼────────┐
-                              │  Airflow  :8080  │
-                              │  nightly DAG     │
-                              │  retrain → eval  │
-                              │  → deploy best   │
-                              └──────────────────┘
-```
+<img width="1536" height="1024" alt="ChatGPT Image Jun 15, 2026, 06_54_58 PM" src="https://github.com/user-attachments/assets/288d0887-ef0b-432c-80bb-6e5e1ac5fea2" />
 
----
 
 ## 📁 Project Structure
 
-```
-fraud-detection/
-│
-├── api/
-│   └── main.py                  # FastAPI app — /predict, /predict/batch, /health
-│
-├── artifacts/
-│   ├── fraud_model.pkl          # trained LightGBM model
-│   ├── scaler.pkl               # StandardScaler fitted on training data
-│   ├── features.pkl             # ordered feature list (30 features)
-│   └── model_config.pkl         # threshold + model name
-│
-├── kafka/
-│   ├── producer.py              # simulates bank transactions → Kafka topic
-│   ├── consumer.py              # reads topic → calls /predict → logs alerts
-│   └── docker-compose.yml       # Zookeeper + Kafka + MLflow + fraud-api
-│
-├── airflow/
-│   ├── dags/
-│   │   └── retrain_dag.py       # 6-task nightly retraining DAG
-│   ├── Dockerfile               # Airflow image with all ML deps
-│   └── requirements.txt         # airflow + lightgbm + evidently + mlflow
-│
-├── monitoring/
-│   ├── save_reference.py        # run once — saves training baseline
-│   ├── generate_report.py       # generates 4 EvidentlyAI HTML reports
-│   ├── continuous_monitor.py    # background drift watcher (every 200 tx)
-│   ├── reference_data.parquet   # baseline for drift comparison
-│   └── reports/                 # generated HTML + JSON reports
-│
-├── notebooks/
-│   └── credit-card-fraud.ipynb  # EDA, SMOTE, model training, evaluation
-│
-├── data/
-│   └── creditcard.csv           # Kaggle dataset (284,807 transactions)
-│
-├── tests/
-│   └── test_api.py              # 14 pytest tests covering all endpoints
-│
-├── Dockerfile                   # API image — python:3.11-slim
-├── docker-compose-airflow.yml   # Airflow stack (webserver + scheduler + mlflow)
-├── requirements.txt             # full dev dependencies
-└── requirements-api.txt         # minimal API-only dependencies
-```
+<img width="1536" height="1024" alt="ChatGPT Image Jun 15, 2026, 06_57_31 PM" src="https://github.com/user-attachments/assets/36038f40-89c6-411c-8c9a-a2b5a73480e2" />
 
----
 
 ## 🔬 Phase Breakdown
 
